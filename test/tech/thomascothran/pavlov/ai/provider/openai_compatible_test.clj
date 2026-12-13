@@ -256,3 +256,37 @@
   (let [{:keys [result body]} (structured-call {:temperature 0.2 :whatever :x})]
     (is (= {:data {:reply "Hi"}} result))
     (is (not (contains? body "temperature")))))
+
+(deftest call-parses-retry-after-on-429-and-503
+  (doseq [status [429 503]]
+    (let [result (provider/call! :openai-compatible
+                                 {:post! (fn [_ _]
+                                           {:status status
+                                            :headers {"Retry-After" "3"}
+                                            :body "{\"error\":{\"message\":\"Slow down\"}}"})
+                                  :url "https://example.invalid/v1/chat/completions"
+                                  :model "fixture-model"
+                                  :input "Hi"
+                                  :schema [:map [:reply :string]]})]
+      (is (= status (:status result)))
+      (is (= 3000 (:retry-after-ms result)))))
+  (let [malformed (provider/call! :openai-compatible
+                                  {:post! (fn [_ _]
+                                            {:status 503
+                                             :headers {"Retry-After" "bogus"}
+                                             :body "Unavailable"})
+                                   :url "https://example.invalid/v1/chat/completions"
+                                   :model "fixture-model"
+                                   :input "Hi"
+                                   :schema [:map [:reply :string]]})
+        other-status (provider/call! :openai-compatible
+                                     {:post! (fn [_ _]
+                                               {:status 500
+                                                :headers {"Retry-After" "3"}
+                                                :body "Error"})
+                                      :url "https://example.invalid/v1/chat/completions"
+                                      :model "fixture-model"
+                                      :input "Hi"
+                                      :schema [:map [:reply :string]]})]
+    (is (not (contains? malformed :retry-after-ms)))
+    (is (not (contains? other-status :retry-after-ms)))))

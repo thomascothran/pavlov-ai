@@ -191,7 +191,43 @@ A handler made with `ai/make-handler` uses its configured `:provider-options` fo
  ...}
 ```
 
-Event options are merged over the handler's, one level deep, so an event `:extra-body` replaces the configured one rather than adding to it. An event cannot change where the call goes, its credentials or its transport: `:url`, `:api-key`, `:headers`, `:post!`, `:run!` and `:executable` in an event are ignored, as is an event `:provider`. This stops an event from sending the handler's API key to another endpoint.
+Event options are merged over the handler's, one level deep, so an event `:extra-body` replaces the configured one rather than adding to it. An event cannot change where the call goes, its credentials or its transport: `:url`, `:api-key`, `:headers`, `:post!`, `:run!` and `:executable` in an event are ignored, as are `:provider` and `:retry`. This stops an event from sending the handler's API key to another endpoint.
+
+### Retries
+
+Retries are opt-in. Without `:retry`, every call runs once.
+
+Pass `:retry` on `ai/make-handler`'s config map (or on an `ai/call!` / `ai/call-with-attempts!` request) to retry transient failures (`:busy`, `:unavailable`, and `:interrupted` anomalies, such as HTTP 429, 5xx, timeouts, and connection failures):
+
+```clojure
+(require '[tech.thomascothran.pavlov.ai :as ai]
+         '[tech.thomascothran.pavlov.ai.retry :as retry])
+
+(ai/make-handler
+ {:provider :openai-compatible
+  :provider-options {:url "https://openrouter.ai/api/v1/chat/completions"
+                     :model "google/gemini-4-neon-flash"
+                     :api-key (System/getenv "OPENROUTER_API_KEY")}
+  :retry (assoc retry/default-policy
+                :max-elapsed-ms 30000
+                :on-attempt! (fn [attempt]
+                               (prn :attempt (:attempt attempt) (:outcome attempt))))})
+```
+
+`retry/default-policy` retries up to 4 times (5 total attempts) using Fibonacci backoff (`500ms, 500ms, 1000ms, 1500ms`), ±20% jitter, and HTTP `Retry-After` headers on 429/503 responses as a minimum delay floor.
+
+Policy options (any omitted keys fall back to `retry/default-policy`):
+
+- `:max-retries` — retries after the initial attempt (default `4`).
+- `:backoff` — `(fn [retry-number] delay-ms)`. Built-in constructors: `retry/fibonacci-backoff`, `retry/exponential-backoff`, `retry/fixed-backoff`.
+- `:jitter` — `nil` / `0`, a fraction in `[0, 1]` for ±jitter (default `0.2`), or `:full`.
+- `:max-delay-ms` — upper cap on any single backoff sleep (default `30000`).
+- `:max-elapsed-ms` — optional total wall-clock budget across all attempts; tightens per-attempt `:timeout-ms` and stops retrying rather than sleeping past the deadline.
+- `:respect-retry-after?` — honor parsed `Retry-After` headers as a delay floor (default `true`).
+- `:retryable?` — predicate `(fn [anomaly] boolean)` (default `retry/default-retryable?`).
+- `:on-attempt!` — optional callback invoked after each attempt with `{:attempt :started-at-ms :duration-ms :outcome :anomaly :delay-ms}`.
+
+A handler configured with `:retry` still emits exactly one outcome event per request carrying the original `:call-id` and adds `:attempts` to the outcome event map. Direct callers can inspect `:attempts` on anomalies returned by `ai/call!`, or use `ai/call-with-attempts!` to always receive `{:result value-or-anomaly :attempts [...]}`.
 
 ### Adding a provider
 

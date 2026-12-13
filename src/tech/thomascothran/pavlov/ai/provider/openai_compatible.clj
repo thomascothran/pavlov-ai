@@ -332,7 +332,7 @@
       ((provider/bail-on-anomaly completion-success))))
 
 (defmethod provider/normalize-chat-completion :openai-compatible
-  [_provider {:keys [status body] :as response}]
+  [_provider {:keys [status headers body] :as response}]
   {:pre [(map? response)]}
   (cond
     (not (integer? status))
@@ -342,10 +342,13 @@
              {})
 
     (not (successful-status? status))
-    (provider-error (http-status-category status)
-                    :provider-http-error
-                    status
-                    body)
+    (let [retry-after-ms (when (#{429 503} status)
+                           (provider/retry-after-ms headers))]
+      (cond-> (provider-error (http-status-category status)
+                              :provider-http-error
+                              status
+                              body)
+        (some? retry-after-ms) (assoc :retry-after-ms retry-after-ms)))
 
     (and (map? body) (:error body))
     (provider-error :cognitect.anomalies/fault
@@ -379,16 +382,19 @@
         (assoc-in [:error :message] message))))
 
 (defn- interpret-structured-response
-  [{:keys [status body]}]
+  [{:keys [status headers body]}]
   (cond
     (not (integer? status))
     (failure :cognitect.anomalies/fault :malformed-http-response
              "Provider response is missing an integer status" {})
 
     (not (successful-status? status))
-    (assoc (provider-error (http-status-category status) :provider-http-error
-                           status (decode-error-body body))
-           :status status)
+    (let [retry-after-ms (when (#{429 503} status)
+                           (provider/retry-after-ms headers))]
+      (cond-> (assoc (provider-error (http-status-category status) :provider-http-error
+                                     status (decode-error-body body))
+                     :status status)
+        (some? retry-after-ms) (assoc :retry-after-ms retry-after-ms)))
 
     :else
     (let [decoded (try

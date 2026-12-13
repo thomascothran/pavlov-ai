@@ -1,5 +1,7 @@
 (ns tech.thomascothran.pavlov.ai.provider
-  (:require [clojure.string :as str]))
+  (:require [clojure.string :as str])
+  #?(:clj (:import (java.time ZonedDateTime)
+                   (java.time.format DateTimeFormatter))))
 
 (def max-error-message-length
   "Longest provider error text copied into an anomaly message."
@@ -55,6 +57,57 @@
   "True when EXTRA-BODY is absent or a map."
   [extra-body]
   (or (nil? extra-body) (map? extra-body)))
+
+(defn- header-name [k]
+  (cond
+    (string? k) (str/lower-case k)
+    (keyword? k) (str/lower-case (name k))
+    :else nil))
+
+(defn- retry-after-header-value [headers]
+  (when (map? headers)
+    (some (fn [[k v]]
+            (when (= "retry-after" (header-name k))
+              (let [raw (if (sequential? v) (first v) v)]
+                (when (string? raw)
+                  (let [trimmed (str/trim raw)]
+                    (when-not (str/blank? trimmed)
+                      trimmed))))))
+          headers)))
+
+(def ^:private max-retry-after-seconds
+  #?(:clj (quot Long/MAX_VALUE 1000)
+     :cljs (js/Math.floor (/ js/Number.MAX_SAFE_INTEGER 1000))))
+
+(defn- parse-http-date-ms [s]
+  #?(:clj
+     (try
+       (-> (ZonedDateTime/parse s DateTimeFormatter/RFC_1123_DATE_TIME)
+           .toInstant
+           .toEpochMilli)
+       (catch Exception _ nil))
+     :cljs
+     (let [ms (js/Date.parse s)]
+       (when-not (js/isNaN ms)
+         (long ms)))))
+
+(defn retry-after-ms
+  "Parse an HTTP Retry-After header from HEADERS into a non-negative delay in
+  milliseconds, or nil when absent or malformed. Supports delta-seconds and
+  RFC 1123 HTTP-date values. Optional NOW-MS overrides the current epoch time
+  in milliseconds for HTTP-date parsing."
+  ([headers]
+   (retry-after-ms headers #?(:clj (System/currentTimeMillis)
+                              :cljs (.now js/Date))))
+  ([headers now-ms]
+   (when-let [value (retry-after-header-value headers)]
+     (if (re-matches #"\d+" value)
+       (when-let [seconds (parse-long value)]
+         (if (> seconds max-retry-after-seconds)
+           #?(:clj Long/MAX_VALUE :cljs js/Number.MAX_SAFE_INTEGER)
+           (* seconds 1000)))
+       (when-let [target-ms (parse-http-date-ms value)]
+         (max 0 (- target-ms (long now-ms))))))))
 
 (defmulti chat-completion!
   "Perform a non-streaming chat completion using PROVIDER.

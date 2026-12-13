@@ -105,17 +105,20 @@
         (map? error) (:message error)
         :else nil))))
 
-(defn- result [options {:keys [status body]}]
+(defn- result [options {:keys [status headers body]}]
   (cond
     (not (integer? status))
     (failure :cognitect.anomalies/fault :malformed-http-response
              "TypeSafe response is missing an integer HTTP status")
     (not (<= 200 status 299))
-    (assoc (failure (status-category status) :provider-http-error
-                    (provider/error-message
-                     options (error-text (decode-body body))
-                     "TypeSafe API returned an unsuccessful HTTP status"))
-           :status status)
+    (let [retry-after-ms (when (#{429 503} status)
+                           (provider/retry-after-ms headers))]
+      (cond-> (assoc (failure (status-category status) :provider-http-error
+                              (provider/error-message
+                               options (error-text (decode-body body))
+                               "TypeSafe API returned an unsuccessful HTTP status"))
+                     :status status)
+        (some? retry-after-ms) (assoc :retry-after-ms retry-after-ms)))
     :else
     (let [decoded (decode-body body)]
       (cond

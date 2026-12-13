@@ -193,3 +193,17 @@
                                    :provider-options merge bad))]
       (is (= :cognitect.anomalies/incorrect (:cognitect.anomalies/category result)))
       (is (zero? @calls)))))
+
+(deftest parses-retry-after-on-429-and-503
+  (doseq [status [429 503]]
+    (let [result (ai/call! (request (fn [_ _]
+                                      {:status status
+                                       :headers {"Retry-After" "4"}
+                                       :body "Unavailable"})))]
+      (is (= status (:status result)))
+      (is (= 4000 (:retry-after-ms result)))))
+  (let [malformed (ai/call! (request (fn [_ _]
+                                       {:status 503
+                                        :headers {"Retry-After" "not-valid"}
+                                        :body "Unavailable"})))]
+    (is (not (contains? malformed :retry-after-ms)))))
