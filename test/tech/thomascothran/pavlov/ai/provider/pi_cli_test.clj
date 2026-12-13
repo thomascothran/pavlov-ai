@@ -1,8 +1,8 @@
 (ns tech.thomascothran.pavlov.ai.provider.pi-cli-test
-  (:require [clojure.data.json :as json]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [tech.thomascothran.pavlov.ai :as ai]
+            [tech.thomascothran.pavlov.ai.json :as json]
             [tech.thomascothran.pavlov.ai.provider :as provider]
             [tech.thomascothran.pavlov.ai.provider.pi-cli]
             [tech.thomascothran.pavlov.ai.schema :as schema]))

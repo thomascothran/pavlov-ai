@@ -26,9 +26,9 @@
 
   The adapter converts :schema to JSON Schema for response_format and parses the model's JSON content.
   The provider/model must support that output format; no tool calls are used."
-  (:require [clojure.data.json :as json]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
             [hato.client :as http]
+            [tech.thomascothran.pavlov.ai.json :as json]
             [tech.thomascothran.pavlov.ai.provider :as provider]
             [tech.thomascothran.pavlov.ai.schema :as schema]
             [tech.thomascothran.pavlov.ai.schema.malli]))
@@ -62,7 +62,7 @@
 (defn- decode-response-body
   [body]
   (if (and (string? body) (seq body))
-    (json/read-str body :key-fn keyword)
+    (json/read-str body)
     body))
 
 (defmethod provider/chat-completion! :openai-compatible
@@ -144,7 +144,7 @@
 
           (string? arguments)
           (try
-            (json/read-str arguments :key-fn keyword)
+            (json/read-str arguments)
             (catch Exception _error
               (malformed
                "OpenAI-compatible action arguments are not valid JSON"
@@ -417,7 +417,7 @@
         (malformed "Provider did not return structured content")
         :else
         (try
-          {:data (json/read-str (:content message) :key-fn keyword)}
+          {:data (json/read-str (:content message))}
           (catch Exception _
             {:cognitect.anomalies/category :cognitect.anomalies/incorrect
              :cognitect.anomalies/message "Model output is not valid JSON"

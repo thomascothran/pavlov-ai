@@ -37,8 +37,8 @@
   :omit-provider-error-message? true for a generic message instead. Reply text
   is never copied. Note that the CLI ignores an unknown :effort with a stderr
   warning and uses its default, so that call succeeds."
-  (:require [clojure.data.json :as json]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
+            [tech.thomascothran.pavlov.ai.json :as json]
             [tech.thomascothran.pavlov.ai.provider :as provider]
             [tech.thomascothran.pavlov.ai.provider.process :as process]
             [tech.thomascothran.pavlov.ai.schema :as schema]
@@ -161,7 +161,7 @@
     (try
       (into []
             (comp (remove str/blank?)
-                  (map #(json/read-str % :key-fn keyword)))
+                  (map json/read-str))
             (str/split-lines out))
       (catch Exception _ nil))))
 

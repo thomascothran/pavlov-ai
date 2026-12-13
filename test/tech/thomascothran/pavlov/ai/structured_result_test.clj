@@ -1,8 +1,8 @@
 (ns tech.thomascothran.pavlov.ai.structured-result-test
-  (:require [clojure.data.json :as json]
-            [clojure.test :refer [deftest is testing]]
+  (:require [clojure.test :refer [deftest is testing]]
             [hato.client :as http]
             [tech.thomascothran.pavlov.ai :as ai]
+            [tech.thomascothran.pavlov.ai.json :as json]
             [tech.thomascothran.pavlov.ai.schema :as schema]
             [tech.thomascothran.pavlov.ai.schema.malli]))
 
@@ -53,7 +53,7 @@
     (is (= 1 (count @calls)))
     (let [[url options] (first @calls)
           body (when (:body options)
-                 (json/read-str (:body options) :key-fn keyword))]
+                 (json/read-str (:body options)))]
       (is (= "https://model.example/chat/completions" url))
       (is (= "fixture-model" (:model body)))
       (is (= "json_schema" (get-in body [:response_format :type])))
@@ -128,7 +128,7 @@
   (let [calls (atom [])
         outcomes (atom [])
         post! (fn [url opts]
-                (swap! calls conj [url (update opts :body json/read-str)])
+                (swap! calls conj [url (update opts :body #(json/read-str % :key-fn identity))])
                 (completion "{\"sentiment\":\"positive\",\"confidence\":0.9}"))
         req (update (request post!) :provider-options merge config-options)
         handler (ai/make-handler (select-keys req [:provider :provider-options]))]

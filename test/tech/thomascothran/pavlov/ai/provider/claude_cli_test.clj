@@ -1,8 +1,8 @@
 (ns tech.thomascothran.pavlov.ai.provider.claude-cli-test
-  (:require [clojure.data.json :as json]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [tech.thomascothran.pavlov.ai :as ai]
+            [tech.thomascothran.pavlov.ai.json :as json]
             [tech.thomascothran.pavlov.ai.provider.claude-cli :as claude-cli]
             [tech.thomascothran.pavlov.ai.provider.process :as process]
             [tech.thomascothran.pavlov.ai.schema :as schema]))
@@ -44,7 +44,7 @@
 (defn- stdin-message [{:keys [stdin]}]
   (let [lines (str/split-lines stdin)]
     (is (= 1 (count lines)) "stdin carries exactly one stream-json message")
-    (json/read-str (first lines) :key-fn keyword)))
+    (json/read-str (first lines))))
 
 (defn- turn-texts [process-request]
   (mapv :text (get-in (stdin-message process-request) [:message :content])))

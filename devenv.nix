@@ -58,6 +58,43 @@ in
     clj -X:test
   '';
 
+  scripts.bb-test.exec = ''
+    bb -e "$(cat <<'EOF'
+    (require '[babashka.classpath :as cp]
+             '[babashka.deps :as deps]
+             '[babashka.fs :as fs]
+             '[clojure.edn :as edn]
+             '[clojure.string :as str]
+             '[clojure.test :as t])
+
+    (let [d (edn/read-string (slurp "deps.edn"))
+          test-deps (dissoc (get-in d [:aliases :test :extra-deps])
+                            'lambdaisland/kaocha)]
+      (deps/add-deps {:deps (merge (:deps d) test-deps)
+                      :mvn/repos (:mvn/repos d)})
+      (cp/add-classpath (str/join (System/getProperty "path.separator")
+                                  (concat (:paths d)
+                                          (get-in d [:aliases :test :extra-paths])))))
+
+    (let [test-root (fs/path "test")
+          nses (->> (fs/glob test-root "**/*.{clj,cljc}")
+                    (map (fn [p]
+                           (-> (str (fs/relativize test-root p))
+                               (str/replace #"\.cljc?$" "")
+                               (str/replace "/" ".")
+                               (str/replace "_" "-")
+                               symbol)))
+                    sort
+                    vec)]
+      (doseq [n nses] (require n))
+      (let [test-nses (filter #(some (comp :test meta val) (ns-publics %)) nses)
+            {:keys [fail error]} (apply t/run-tests test-nses)]
+        (when (pos? (+ fail error))
+          (System/exit 1))))
+    EOF
+    )"
+  '';
+
   scripts.deploy.exec = ''
     clj -X:test
     clj -T:build ci
@@ -82,5 +119,6 @@ in
 
   enterTest = ''
     clj -X:test
+    bb-test
   '';
 }

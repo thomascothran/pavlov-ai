@@ -23,9 +23,9 @@
 
   Deliberately independent of the OpenRouter decisions adapter so that the two
   APIs may diverge."
-  (:require [clojure.data.json :as json]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
             [hato.client :as http]
+            [tech.thomascothran.pavlov.ai.json :as json]
             [tech.thomascothran.pavlov.ai.provider :as provider]))
 
 (def default-url "https://api.typesafe.ai/v1/systemone")
@@ -78,7 +78,7 @@
 (defn- decode-body
   "BODY decoded as JSON, or ::invalid when it is not JSON."
   [body]
-  (try (if (string? body) (json/read-str body :key-fn keyword) body)
+  (try (if (string? body) (json/read-str body) body)
        (catch Exception _ ::invalid)))
 
 (defn- validation-error-text

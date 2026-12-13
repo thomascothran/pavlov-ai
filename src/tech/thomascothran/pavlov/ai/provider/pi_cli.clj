@@ -45,12 +45,12 @@
   :omit-provider-error-message? true for a generic message instead. Reply text
   is never copied. Note that pi ignores an unknown :effort with a stderr
   warning and uses its default, so that call succeeds."
-  (:require [clojure.data.json :as json]
-            [clojure.string :as str]
+  (:require [clojure.string :as str]
+            [tech.thomascothran.pavlov.ai.json :as json]
             [tech.thomascothran.pavlov.ai.provider :as provider]
             [tech.thomascothran.pavlov.ai.schema :as schema]
             [tech.thomascothran.pavlov.ai.schema.malli])
-  (:import (java.io IOException PushbackReader StringReader)
+  (:import (java.io IOException)
            (java.nio.charset StandardCharsets)
            (java.util UUID)
            (java.util.concurrent TimeoutException)))
@@ -165,7 +165,7 @@
     (try
       (into []
             (comp (remove str/blank?)
-                  (map #(json/read-str % :key-fn keyword)))
+                  (map json/read-str))
             (str/split-lines out))
       (catch Exception _ nil))))
 
@@ -198,13 +198,7 @@
 (defn- read-json
   "{:value v} when S is exactly one JSON value, else nil."
   [s]
-  (when s
-    (try
-      ;; data.json needs a pushback buffer of 64, as in json/read-str.
-      (let [reader (PushbackReader. (StringReader. s) 64)
-            value (json/read reader :key-fn keyword)]
-        (when (str/blank? (slurp reader)) {:value value}))
-      (catch Exception _ nil))))
+  (json/read-single-json s))
 
 (defn- malformed
   [message]

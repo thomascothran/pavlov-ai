@@ -1,8 +1,8 @@
 (ns tech.thomascothran.pavlov.ai.provider.typesafe-decisions-test
-  (:require [clojure.data.json :as json]
-            [clojure.test :refer [deftest is]]
+  (:require [clojure.test :refer [deftest is]]
             [hato.client :as http]
-            [tech.thomascothran.pavlov.ai :as ai]))
+            [tech.thomascothran.pavlov.ai :as ai]
+            [tech.thomascothran.pavlov.ai.json :as json]))
 
 (def questions
   {:team {:type :choice :instructions "Which team?"
@@ -52,7 +52,7 @@
                                    "criteria" {"true" "Needs action today" "false" "Can wait"}}
                          "severity" {"type" "score" "instructions" "How severe?"
                                      "criteria" ["Low" "High"]}}}
-           (when (:body opts) (json/read-str (:body opts)))))))
+           (when (:body opts) (json/read-str (:body opts) :key-fn identity))))))
 
 (deftest native-question-limits-are-accepted
   (doseq [qs [{:q {:type :score :instructions "Level?" :criteria ["Only level"]}}
@@ -179,7 +179,7 @@
                              :effort :high
                              :extra-body {:temperature 0 "model" "evil" :state "evil"}}))
         [_ opts] (first @calls)
-        body (json/read-str (:body opts))]
+        body (json/read-str (:body opts) :key-fn identity)]
     (is (= 5000 (:timeout opts)))
     (is (= 0 (get body "temperature")))
     (is (not= "evil" (get body "model")))

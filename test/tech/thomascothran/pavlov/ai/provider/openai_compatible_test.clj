@@ -1,6 +1,6 @@
 (ns tech.thomascothran.pavlov.ai.provider.openai-compatible-test
-  (:require [clojure.data.json :as json]
-            [clojure.test :refer [deftest is testing]]
+  (:require [clojure.test :refer [deftest is testing]]
+            [tech.thomascothran.pavlov.ai.json :as json]
             [tech.thomascothran.pavlov.ai.provider :as provider]
             ;; Requiring this namespace installs the provider method.
             [tech.thomascothran.pavlov.ai.provider.openai-compatible]))
@@ -12,7 +12,7 @@
                   (swap! calls conj
                          {:url url
                           :options (update options :body
-                                           #(json/read-str % :key-fn keyword))})
+                                           json/read-str)})
                   {:status 200
                    :headers {"content-type" "application/json"}
                    :body (json/write-str
@@ -178,7 +178,7 @@
   successful structured reply."
   [calls]
   (fn [url options]
-    (swap! calls conj [url (update options :body json/read-str)])
+    (swap! calls conj [url (update options :body #(json/read-str % :key-fn identity))])
     {:status 200
      :body (json/write-str
             {:choices [{:message {:role "assistant" :content "{\"reply\":\"Hi\"}"}

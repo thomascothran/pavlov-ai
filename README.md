@@ -214,10 +214,11 @@ Enter the reproducible development environment with:
 devenv shell
 ```
 
-If you use direnv, allow the included `.envrc` instead. Inside the environment, run the test suite with:
+If you use direnv, allow the included `.envrc` instead. Inside the environment, run the JVM and Babashka test suites with:
 
 ```shell
 clj-test
+bb-test
 ```
 
 Use `test-watch` to rerun tests as files change and `clj-build` to build the JAR.

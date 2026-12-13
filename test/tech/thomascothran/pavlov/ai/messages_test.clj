@@ -1,7 +1,7 @@
 (ns tech.thomascothran.pavlov.ai.messages-test
-  (:require [clojure.data.json :as json]
-            [clojure.test :refer [deftest is]]
+  (:require [clojure.test :refer [deftest is]]
             [tech.thomascothran.pavlov.ai :as ai]
+            [tech.thomascothran.pavlov.ai.json :as json]
             [tech.thomascothran.pavlov.ai.provider :as provider]
             [tech.thomascothran.pavlov.ai.schema :as schema]))
 
@@ -19,7 +19,7 @@
    {:url "https://model.example/chat/completions"
     :model "fixture-model"
     :post! (fn [_ options]
-             (swap! calls conj (json/read-str (:body options) :key-fn keyword))
+             (swap! calls conj (json/read-str (:body options)))
              {:status 200
               :body (json/write-str
                      {:choices [{:message {:role "assistant" :content "{\"value\":42}"}

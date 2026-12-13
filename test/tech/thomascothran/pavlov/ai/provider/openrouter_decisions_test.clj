@@ -1,8 +1,8 @@
 (ns tech.thomascothran.pavlov.ai.provider.openrouter-decisions-test
-  (:require [clojure.data.json :as json]
-            [clojure.test :refer [deftest is]]
+  (:require [clojure.test :refer [deftest is]]
             [hato.client :as http]
-            [tech.thomascothran.pavlov.ai :as ai]))
+            [tech.thomascothran.pavlov.ai :as ai]
+            [tech.thomascothran.pavlov.ai.json :as json]))
 
 (def questions
   {:team {:type :choice :instructions "Which team?"
@@ -136,7 +136,7 @@
                              :effort :high
                              :extra-body {:temperature 0 "model" "evil" :state "evil"}}))
         [_ opts] (first @calls)
-        body (json/read-str (:body opts))]
+        body (json/read-str (:body opts) :key-fn identity)]
     (is (= 5000 (:timeout opts)))
     (is (= 0 (get body "temperature")))
     (is (not= "evil" (get body "model")))
