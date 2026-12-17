@@ -94,7 +94,7 @@ This example has Jev triage an email as a sales pitch, something to deal with la
 (def jev
   (ai/make-handler
    {:provider :typesafe-decisions
-    :provider-options {:model "jev-latest"
+    :provider-options {:model "jev-1.16.0"
                        :api-key (System/getenv "TYPESAFE_API_KEY")}}))
 
 ;; Gemini 4 Neon, through OpenRouter, answers :gemini-4-neon/invoke! events.
@@ -128,7 +128,7 @@ This example has Jev triage an email as a sales pitch, something to deal with la
 
 The bthread requests a `:typesafe.jev/invoke!` event carrying the email, the question and a schema. The IO subscriber hands that event to Jev and puts the answer back into the program as `:email/triaged`, with `:choice` decoded to `:sales`, `:later` or `:urgent` and a `:confidence` between 0 and 1. If the choice is `:sales` and the confidence is at least 0.8, the bthread then requests `:gemini-4-neon/invoke!`, which the subscriber hands to Gemini; the reply comes back as `:email/decline-drafted`, checked against `[:map [:subject :string] [:reply :string]]`. The bthread requests `:email/send!` with that subject and reply, the subscriber sends it with `mail/send!`, and `:email/sent` lets the bthread finish. Any other answer, including a less confident `:sales`, ends the program without replying. If either model call goes wrong, the bthread gets the matching failure event with an `:anomaly` instead.
 
-The bthread doesn't know which provider answers which question. To reach Jev through OpenRouter instead of TypeSafe, switch the `jev` handler to `:openrouter-decisions` with the model `"typesafe/jev-1.13"` and an OpenRouter key; the bthread doesn't change.
+The bthread doesn't know which provider answers which question. To reach Jev through OpenRouter instead of TypeSafe, switch the `jev` handler to `:openrouter-decisions` with the model `"typesafe/jev-1.16"` and an OpenRouter key; the bthread doesn't change.
 
 ## Providers
 

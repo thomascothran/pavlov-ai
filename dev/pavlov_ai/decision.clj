@@ -23,9 +23,9 @@
 
 (def providers
   "Provider defaults selectable with run!'s :provider option."
-  {:openrouter-decisions {:model "typesafe/jev-1.13"
+  {:openrouter-decisions {:model "typesafe/jev-1.16"
                           :api-key openrouter/openrouter-api-key}
-   :typesafe-decisions {:model "jev-latest"
+   :typesafe-decisions {:model "jev-1.16.0"
                         :api-key typesafe-api-key}})
 
 (defn make-bthread [task-list]
